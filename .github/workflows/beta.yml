@@ -1,4 +1,4 @@
-name: Build beta (Linux + Windows)
+name: Build beta (Linux + Windows + macOS)
 
 on:
   workflow_dispatch:
@@ -115,10 +115,40 @@ jobs:
           name: flight-tracker-windows
           path: dist
 
+  macos:
+    name: macOS beta
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build macOS .dmg
+        working-directory: desktop
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon packageDmg
+
+      - name: Collect files
+        run: |
+          mkdir -p dist
+          cp desktop/build/compose/binaries/main/dmg/*.dmg dist/
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flight-tracker-macos
+          path: dist
+
   release:
     name: Publish beta release
-    if: github.event_name == 'workflow_dispatch'
-    needs: [linux, windows]
+    needs: [linux, windows, macos]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.linux.result == 'success' && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -131,15 +161,22 @@ jobs:
         with:
           name: flight-tracker-windows
           path: dist/windows
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: flight-tracker-macos
+          path: dist/macos
       - name: Create / update beta release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           gh release delete beta --yes --repo "${{ github.repository }}" 2>/dev/null || true
+          FILES=(dist/linux/* dist/windows/*)
+          if ls dist/macos/*.dmg >/dev/null 2>&1; then FILES+=(dist/macos/*); fi
           gh release create beta \
             --repo "${{ github.repository }}" \
             --title "Beta — Flight Tracker Desktop" \
             --prerelease \
-            --notes "Auto-built from main. **Windows 10/11 and Linux** — supports the latest versions.\n\n**Linux:** .AppImage (run it), .deb (install), .tar.gz (portable), .jar\n**Windows:** .exe (install), .msi, .zip (portable), .jar\n\nJava 17+ required only for the .jar. The AppImage, installers and portable builds bundle everything." \
-            dist/linux/* dist/windows/*
+            --notes "Auto-built from main. **Windows 10/11 and Linux** — supports the latest versions.\n\n**Linux:** .AppImage (run it), .deb (install), .tar.gz (portable), .jar\n**macOS:** .dmg (Apple Silicon, unsigned)\n**Windows:** .exe (install), .msi, .zip (portable), .jar\n\nJava 17+ required only for the .jar. The AppImage, installers and portable builds bundle everything." \
+            "${FILES[@]}"
