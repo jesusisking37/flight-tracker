@@ -66,13 +66,21 @@ compose.desktop {
     application {
         mainClass = "com.daniel.flighttracker.desktop.MainKt"
         nativeDistributions {
-            targetFormats(
-                org.jetbrains.compose.desktop.application.dsl.TargetFormat.AppImage,
-                org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb,
-                org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi,
-                org.jetbrains.compose.desktop.application.dsl.TargetFormat.Exe,
-                org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg
-            )
+            val osName = System.getProperty("os.name").lowercase()
+            val formats = when {
+                osName.contains("mac") -> listOf(
+                    org.jetbrains.compose.desktop.application.dsl.TargetFormat.Dmg
+                )
+                osName.contains("win") -> listOf(
+                    org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi,
+                    org.jetbrains.compose.desktop.application.dsl.TargetFormat.Exe
+                )
+                else -> listOf(
+                    org.jetbrains.compose.desktop.application.dsl.TargetFormat.AppImage,
+                    org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb
+                )
+            }
+            targetFormats(*formats.toTypedArray())
             packageName = "FlightTrackerDesktop"
             packageVersion = "1.0.0"
             description = "Live flight tracker for OpenSky Network"
