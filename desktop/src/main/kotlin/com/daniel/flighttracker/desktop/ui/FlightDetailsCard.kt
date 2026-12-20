@@ -35,6 +35,7 @@ import com.daniel.flighttracker.data.Settings
 import com.daniel.flighttracker.data.formatAltitude
 import com.daniel.flighttracker.data.formatSpeed
 import com.daniel.flighttracker.data.groupedForCard
+import kotlin.math.roundToInt
 
 /** The card with details of the selected aircraft. What it shows is controlled by the settings. */
 @Composable
