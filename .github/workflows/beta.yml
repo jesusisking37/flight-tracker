@@ -6,9 +6,28 @@ on:
     branches: [main]
     paths:
       - 'desktop/**'
+      - 'core/**'
       - '.github/workflows/beta.yml'
 
 jobs:
+  core-tests:
+    name: Core unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Run tests for the shared core module
+        working-directory: desktop
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :core:test
+
   linux:
     name: Linux beta
     runs-on: ubuntu-latest
@@ -174,9 +193,18 @@ jobs:
           gh release delete beta --yes --repo "${{ github.repository }}" 2>/dev/null || true
           FILES=(dist/linux/* dist/windows/*)
           if ls dist/macos/*.dmg >/dev/null 2>&1; then FILES+=(dist/macos/*); fi
+          cat > notes.md <<'NOTES'
+          Auto-built from main.
+
+          **Windows:** .exe or .msi (install), .zip (no install), .jar
+          **macOS (Apple Silicon):** .dmg (unsigned: first open it via System Settings > Privacy & Security > Open Anyway)
+          **Linux:** .AppImage (just run it), .deb (install), .tar.gz (portable), .jar
+
+          Java 17+ is only needed for the .jar. The installers, AppImage and portable builds bundle everything.
+          NOTES
           gh release create beta \
             --repo "${{ github.repository }}" \
-            --title "Beta — Flight Tracker Desktop" \
+            --title "Beta - Flight Tracker Desktop" \
             --prerelease \
-            --notes "Auto-built from main. **Windows 10/11 and Linux** — supports the latest versions.\n\n**Linux:** .AppImage (run it), .deb (install), .tar.gz (portable), .jar\n**macOS:** .dmg (Apple Silicon, unsigned)\n**Windows:** .exe (install), .msi, .zip (portable), .jar\n\nJava 17+ required only for the .jar. The AppImage, installers and portable builds bundle everything." \
+            --notes-file notes.md \
             "${FILES[@]}"
